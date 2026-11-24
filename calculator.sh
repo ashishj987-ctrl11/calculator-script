@@ -6,7 +6,8 @@
 #Date:24th Nov 2026
 #mail:A.J@rbc.com
 #
-#this is test change
+#My First adventure
+
 #Addition of two no.s
 x=a+b
 
@@ -16,6 +17,15 @@ x=a-b
 #Multiply
 x=9*9
 
-#Percentage 
+#Percentage
+x=(20/10)*100
+
+#Add
+x=a+b
+#Subtract
+x=a-b
+#Multiply
+x=9*9
+#Percentage
 x=8/4
 
