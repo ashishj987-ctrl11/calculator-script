@@ -7,10 +7,15 @@
 #mail:A.J@rbc.com
 #
 #this is test change
-
+#Addition of two no.s
 x=a+b
+
+# Subtraction of 2no.s
 x=a-b
 
-x=9+9
-x=8-4
+#Multiply
+x=9*9
+
+#Percentage 
+x=8/4
 
