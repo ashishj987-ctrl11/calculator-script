@@ -1,32 +1,29 @@
 #!/usr/bin/env bash
 # ==============================================================================
 # Script Name: calculator.sh
-# Description: Interactive & CLI Bash Calculator with input validation & logging
+# Description: Interactive & CLI Bash Calculator with validation, logging, & tests
 # ==============================================================================
 
 set -euo pipefail
 
 HISTORY_FILE="calc_history.log"
 
-# --- Core Math Functions (using 'bc' for decimal precision) ---
-add() {
-    echo "scale=4; $1 + $2" | bc -l | sed 's/^\./0./; s/^-\./-0./; s/\.0000$//'
+# --- Core Math Functions ---
+format_result() {
+    sed 's/^\./0./; s/^-\./-0./; s/\(\.[0-9]*[1-9]\)0*$/\1/; s/\.0*$//'
 }
 
-subtract() {
-    echo "scale=4; $1 - $2" | bc -l | sed 's/^\./0./; s/^-\./-0./; s/\.0000$//'
-}
-
-multiply() {
-    echo "scale=4; $1 * $2" | bc -l | sed 's/^\./0./; s/^-\./-0./; s/\.0000$//'
-}
+add()      { echo "scale=4; $1 + $2" | bc -l | format_result; }
+subtract() { echo "scale=4; $1 - $2" | bc -l | format_result; }
+multiply() { echo "scale=4; $1 * $2" | bc -l | format_result; }
+power()    { echo "scale=4; $1 ^ $2" | bc -l | format_result; }
 
 divide() {
     if (( $(echo "$2 == 0" | bc -l) )); then
         echo "Error: Division by zero is not allowed." >&2
         return 1
     fi
-    echo "scale=4; $1 / $2" | bc -l | sed 's/^\./0./; s/^-\./-0./; s/\.0000$//'
+    echo "scale=4; $1 / $2" | bc -l | format_result
 }
 
 modulus() {
@@ -37,17 +34,31 @@ modulus() {
     echo "$1 % $2" | bc
 }
 
-power() {
-    echo "scale=4; $1 ^ $2" | bc -l | sed 's/^\./0./; s/^-\./-0./; s/\.0000$//'
-}
-
-# --- Helper Functions ---
+# --- Validation & Logging ---
 is_number() {
     [[ "$1" =~ ^-?[0-9]+(\.[0-9]+)?$ ]]
 }
 
 log_history() {
     echo "[$(date '+%Y-%m-%d %H:%M:%S')] $1" >> "$HISTORY_FILE"
+}
+
+calculate() {
+    local num1="$1" op="$2" num2="$3"
+    if ! is_number "$num1" || ! is_number "$num2"; then
+        echo "Error: Invalid numeric input." >&2
+        return 1
+    fi
+
+    case "$op" in
+        +) add "$num1" "$num2" ;;
+        -) subtract "$num1" "$num2" ;;
+        \*) multiply "$num1" "$num2" ;;
+        /) divide "$num1" "$num2" ;;
+        %) modulus "$num1" "$num2" ;;
+        ^) power "$num1" "$num2" ;;
+        *) echo "Error: Unsupported operator '$op'. Use +, -, *, /, %, ^" >&2; return 1 ;;
+    esac
 }
 
 show_menu() {
@@ -66,23 +77,30 @@ show_menu() {
     echo "=================================="
 }
 
-# --- Main Interactive Loop ---
 main() {
-    # Ensure 'bc' is installed
     if ! command -v bc &> /dev/null; then
-        echo "Error: 'bc' is required. Install it with: sudo apt update && sudo apt install -y bc"
+        echo "Error: 'bc' is required. Install with: sudo apt update && sudo apt install -y bc" >&2
         exit 1
     fi
 
+    # CLI Argument Mode: e.g., ./calculator.sh 10 + 5
+    if [[ $# -eq 3 ]]; then
+        res=$(calculate "$1" "$2" "$3")
+        echo "$res"
+        log_history "$1 $2 $3 = $res"
+        exit 0
+    elif [[ $# -gt 0 ]]; then
+        echo "Usage: $0 [<num1> <operator> <num2>]" >&2
+        exit 1
+    fi
+
+    # Interactive Menu Mode
     while true; do
         show_menu
         read -rp "Select an option [0-8]: " choice
 
         case "$choice" in
-            0)
-                echo "Goodbye!"
-                exit 0
-                ;;
+            0) echo "Goodbye!"; exit 0 ;;
             7)
                 if [[ -f "$HISTORY_FILE" ]]; then
                     echo "--- Calculation History ---"
@@ -99,33 +117,18 @@ main() {
                 ;;
             1|2|3|4|5|6)
                 read -rp "Enter first number: " num1
-                if ! is_number "$num1"; then
-                    echo "❌ Invalid input: '$num1' is not a valid number."
-                    continue
-                fi
-
                 read -rp "Enter second number: " num2
-                if ! is_number "$num2"; then
-                    echo "❌ Invalid input: '$num2' is not a valid number."
-                    continue
-                fi
-
                 case "$choice" in
-                    1) op="+"; res=$(add "$num1" "$num2") ;;
-                    2) op="-"; res=$(subtract "$num1" "$num2") ;;
-                    3) op="*"; res=$(multiply "$num1" "$num2") ;;
-                    4) op="/"; res=$(divide "$num1" "$num2") || continue ;;
-                    5) op="%"; res=$(modulus "$num1" "$num2") || continue ;;
-                    6) op="^"; res=$(power "$num1" "$num2") ;;
+                    1) op="+" ;; 2) op="-" ;; 3) op="*" ;;
+                    4) op="/" ;; 5) op="%" ;; 6) op="^" ;;
                 esac
-
-                output="$num1 $op $num2 = $res"
-                echo "✅ Result: $output"
-                log_history "$output"
+                if res=$(calculate "$num1" "$op" "$num2"); then
+                    output="$num1 $op $num2 = $res"
+                    echo "✅ Result: $output"
+                    log_history "$output"
+                fi
                 ;;
-            *)
-                echo "❌ Invalid option. Please choose 0-8."
-                ;;
+            *) echo "❌ Invalid option. Please choose 0-8." ;;
         esac
         echo ""
     done
